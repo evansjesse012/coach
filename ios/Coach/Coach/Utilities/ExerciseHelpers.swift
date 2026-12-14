@@ -11,13 +11,25 @@ extension String {
     }
 }
 
-// MARK: - Epley Formula
+// MARK: - 1-Rep Max Estimation
 
-/// Estimate 1-rep max from weight and reps using the Epley formula
-func epley1RM(weight: Double, reps: Int) -> Double {
+/// Estimate 1-rep max from weight and reps.
+///
+/// Averages the Epley and Brzycki formulas. Epley tends to overestimate at
+/// higher reps while Brzycki is more conservative there; the two roughly agree
+/// at low reps, so blending them reduces single-formula bias. Reps are clamped
+/// at 12 before the formulas are applied, because estimates become unreliable
+/// beyond that range (and Brzycki's denominator degenerates as reps approach 37).
+func estimate1RM(weight: Double, reps: Int) -> Double {
     guard reps > 0 else { return 0 }
     if reps == 1 { return weight }
-    return weight * (1 + Double(reps) / 30.0)
+
+    // Clamp reps: beyond ~12 reps 1RM estimates are no longer trustworthy.
+    let r = Double(min(reps, 12))
+
+    let epley = weight * (1 + r / 30.0)
+    let brzycki = weight * 36.0 / (37.0 - r)
+    return (epley + brzycki) / 2.0
 }
 
 // MARK: - PR Computation
@@ -28,7 +40,7 @@ func isPRBetter(current: PersonalRecord?, weight: Double?, reps: Int?, duration:
     switch type {
     case .weighted:
         guard let w = weight, let r = reps, w > 0, r > 0 else { return false }
-        let new1RM = epley1RM(weight: w, reps: r)
+        let new1RM = estimate1RM(weight: w, reps: r)
         return new1RM > (current.estimated1RM ?? 0)
     case .bodyweight, .cardioDrill:
         guard let r = reps, r > 0 else { return false }
@@ -55,7 +67,7 @@ func computeExercisePR(existing: PersonalRecord?, name: String, set: ExerciseSet
     switch type {
     case .weighted:
         guard let w = set.weight, let r = set.reps, w > 0, r > 0 else { return nil }
-        let est = epley1RM(weight: w, reps: r)
+        let est = estimate1RM(weight: w, reps: r)
         if !isPRBetter(current: existing, weight: w, reps: r, duration: nil, band: nil, type: type) { return nil }
         let entry = PRHistoryEntry(weight: w, reps: r, estimated1RM: est, date: todayString())
         var history = existing?.history ?? []

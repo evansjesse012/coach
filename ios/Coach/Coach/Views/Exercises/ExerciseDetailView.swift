@@ -297,7 +297,7 @@ private struct ChartPoint: Identifiable {
         case .weighted:
             return completed.compactMap { set -> Double? in
                 guard let w = set.weight, let r = set.reps, w > 0, r > 0 else { return nil }
-                return epley1RM(weight: w, reps: r)
+                return estimate1RM(weight: w, reps: r)
             }.max() ?? 0
         case .bodyweight, .cardioDrill, .banded:
             return Double(completed.compactMap(\.reps).max() ?? 0)
